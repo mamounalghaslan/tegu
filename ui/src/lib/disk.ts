@@ -238,36 +238,62 @@ export function isStopped(state: `${Types.ContainerStateStatusEnum}`) {
   return ["exited", "dead", "created"].includes(state);
 }
 
+/** A row of a containers, images or volumes table. */
+export interface DockerRow {
+  server_id: string;
+  /** Of a container or an image. */
+  id?: string;
+  name: string;
+  /** When a volume was created, as Docker tells it. */
+  created?: string;
+}
+
+/** Whether what a scan found is this row of a table of `kind`. */
+function isRow(
+  kind: "Container" | "Image" | "Volume",
+  row: DockerRow,
+  item: Types.DiskItem,
+) {
+  const itemKind: `${Types.DiskItemKind}` = item.kind;
+  if (kind !== "Volume") return itemKind === kind && item.id === row.id;
+  return (
+    (itemKind === "Volume" || itemKind === "CiCache") &&
+    item.id === row.name &&
+    isSameVolume(item, row.created)
+  );
+}
+
 /**
- * The cleanup of these containers of any servers. Only what a server's
- * last scan found can be deleted: the others are `missing`.
+ * The cleanup of these containers, images or volumes of any servers.
+ * Only what a server's last scan found can be deleted: the others are
+ * `missing`.
  */
-export function planContainers<
-  C extends { server_id: string; id?: string },
->(
-  containers: C[],
+export function planSelected<R extends DockerRow>(
+  kind: "Container" | "Image" | "Volume",
+  rows: R[],
   scans: Types.DiskScan[],
-): { plan: ServerCleanup[]; missing: C[] } {
-  const found = new Set<C>();
+): { plan: ServerCleanup[]; missing: R[] } {
+  const found = new Set<R>();
   const plan = scans.flatMap((scan) => {
-    const items = (scan.items ?? []).filter((item) => {
-      const container = containers.find(
-        ({ server_id, id }) =>
-          isContainer(item) && server_id === scan.server_id && id === item.id,
+    const all = scan.items ?? [];
+    const selected = all.filter((item) => {
+      const row = rows.find(
+        (row) => row.server_id === scan.server_id && isRow(kind, row, item),
       );
-      if (container) found.add(container);
-      return !!container;
+      if (row) found.add(row);
+      return !!row;
     });
-    if (!items.length) return [];
+    if (!selected.length) return [];
+    const items = withBlockers(selected, all);
     return {
       server_id: scan.server_id,
       server_name: scan.server_name ?? "",
       scan_id: scanId(scan),
       items,
-      added: [],
+      added: items.filter((item) => !selected.includes(item)),
     };
   });
-  return { plan, missing: containers.filter((c) => !found.has(c)) };
+  return { plan, missing: rows.filter((row) => !found.has(row)) };
 }
 
 /**
@@ -457,7 +483,7 @@ export interface ScanResult {
   error?: string;
 }
 
-/** What to tell about containers which can't be deleted. */
+/** What to tell about rows of a table which can't be deleted. */
 export interface MissingNote {
   text: string;
   error?: string;
@@ -466,16 +492,16 @@ export interface MissingNote {
 }
 
 /**
- * Why these `containers` of a server aren't in its last scan, the only
+ * Why these `rows` (names) of a server aren't in its last scan, the only
  * thing one can delete from. `result` is that of a scan made for them:
  * only a good one tells that they can't be deleted.
  */
 export function missingNote(
   server: string,
-  containers: string[],
+  rows: string[],
   result: ScanResult | undefined,
 ): MissingNote {
-  const names = containers.join(", ");
+  const names = rows.join(", ");
   if (!result) {
     return {
       text: `Not in the last scan of ${server}, so they can't be deleted yet: ${names}`,

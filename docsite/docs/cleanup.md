@@ -50,6 +50,10 @@ The column **If deleted** says what you lose:
 
 For volumes, stopped containers, and images that may be the only copy, you have to type "delete".
 
+You can also select on the Containers, Images and Volumes pages, and on a server's Docker tab: stopped containers, and images and
+volumes without containers. Only what the server's last scan found can be deleted there too. If something isn't in it, you can scan from
+the same dialog.
+
 Some rows stand for several items:
 
 - The stopped containers of one Compose project are one row.

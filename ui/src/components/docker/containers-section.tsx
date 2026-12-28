@@ -2,7 +2,7 @@ import { useDockerSelectionState } from "@/lib/hooks";
 import { isStopped } from "@/lib/disk";
 import { dockerSelectKey } from "@/lib/docker-selection";
 import { filterBySplit } from "mogh_ui";
-import DeleteStopped from "./delete-stopped";
+import DeleteSelected from "./delete-selected";
 import { ICONS } from "@/lib/icons";
 import { DataTable } from "mogh_ui";
 import { containerColumns } from "./container-columns";
@@ -60,7 +60,8 @@ export default function ContainersSection({
             <Group justify="space-between">
               <Group>
                 {selectable && (
-                  <DeleteStopped
+                  <DeleteSelected
+                    kind="Container"
                     selected={stopped
                       .filter(
                         ({ name }) =>

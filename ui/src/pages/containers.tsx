@@ -15,7 +15,7 @@ import { SearchInput } from "mogh_ui";
 import ResourceMultiSelector from "@/resources/multi-selector";
 import ListPagination from "@/components/list-pagination";
 import OfflineNote from "@/components/docker/offline-note";
-import DeleteStopped from "@/components/docker/delete-stopped";
+import DeleteSelected from "@/components/docker/delete-selected";
 import { containerColumns } from "@/components/docker/container-columns";
 import { isStopped } from "@/lib/disk";
 import { dockerSelectKey } from "@/lib/docker-selection";
@@ -125,7 +125,8 @@ export default function Containers() {
             value={selectedServers}
             onChange={setSelectedServers}
           />
-          <DeleteStopped
+          <DeleteSelected
+            kind="Container"
             selected={stopped
               .filter(
                 ({ server_id, name }) =>

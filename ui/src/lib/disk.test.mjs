@@ -22,7 +22,7 @@ import {
   missingNote,
   newRunId,
   planCleanup,
-  planContainers,
+  planSelected,
   runs,
   scanError,
   selectedRows,
@@ -635,7 +635,8 @@ test("only containers which neither run nor will are stopped", () => {
 test("containers are deleted by id, as the last scan has them", () => {
   const { scans } = twins();
   const container = (server_id, id) => ({ server_id, id, name: id });
-  const { plan, missing } = planContainers(
+  const { plan, missing } = planSelected(
+    "Container",
     [
       container("id-a", "web-2"),
       // Created again since the scan, or its server was never scanned.
@@ -655,6 +656,74 @@ test("containers are deleted by id, as the last scan has them", () => {
       ["id-a", "web-9"],
       ["id-c", "web-1"],
       ["id-c", undefined],
+    ],
+  );
+});
+
+test("images are deleted by id, with the stopped containers which keep them", () => {
+  const { scans } = twins();
+  const image = (server_id, id) => ({ server_id, id, name: `${id}:latest` });
+  const { plan, missing } = planSelected(
+    "Image",
+    [
+      image("id-a", "part"),
+      image("id-b", "img"),
+      // Pulled since the scan.
+      image("id-b", "new"),
+      // The id of something else than an image.
+      image("id-a", "web-2"),
+    ],
+    scans,
+  );
+  assert.deepEqual(
+    plan.map(({ scan_id, items, added }) => [scan_id, ids(items), ids(added)]),
+    [
+      ["scan-a", ["web-1", "part"], ["web-1"]],
+      ["scan-b", ["web-1", "web-2", "img"], ["web-1", "web-2"]],
+    ],
+  );
+  assert.deepEqual(
+    missing.map(({ server_id, id }) => [server_id, id]),
+    [
+      ["id-b", "new"],
+      ["id-a", "web-2"],
+    ],
+  );
+});
+
+test("volumes are deleted by name, unless created again since the scan", () => {
+  const created = "2026-12-23T08:00:00Z";
+  const created_at = Date.parse(created);
+  const scans = [
+    scan("a", [
+      item("Volume", "data", { created_at }),
+      item("Volume", "again", { created_at }),
+      item("CiCache", "runner-cache", { created_at }),
+      item("Image", "img"),
+    ]),
+  ];
+  const volume = (name, more) => ({ server_id: "id-a", name, created, ...more });
+  const { plan, missing } = planSelected(
+    "Volume",
+    [
+      volume("data"),
+      volume("runner-cache"),
+      volume("again", { created: "2026-12-24T08:00:00Z" }),
+      volume("img"),
+      volume("data", { server_id: "id-b" }),
+    ],
+    scans,
+  );
+  assert.deepEqual(
+    plan.map(({ items, added }) => [ids(items), added]),
+    [[["data", "runner-cache"], []]],
+  );
+  assert.deepEqual(
+    missing.map(({ server_id, name }) => [server_id, name]),
+    [
+      ["id-a", "again"],
+      ["id-a", "img"],
+      ["id-b", "data"],
     ],
   );
 });

@@ -1,27 +1,30 @@
 import DiskCleanup from "@/components/disk-cleanup";
-import { missingNote, planContainers, ScanResult } from "@/lib/disk";
+import { DockerRow, missingNote, planSelected, ScanResult } from "@/lib/disk";
 import { useDiskScan } from "@/lib/disk-scan";
 import { requestErrorMessage, useRead } from "@/lib/hooks";
 import { ICONS } from "@/lib/icons";
 import { Button, Stack, Text } from "@mantine/core";
 import { useState } from "react";
 
-/** A stopped container of a table. */
-export interface StoppedContainer {
-  server_id: string;
-  id?: string;
-  name: string;
-}
+/** Which rows of each table can be selected, for the button. */
+const SELECTABLE = {
+  Container: "stopped",
+  Image: "unused",
+  Volume: "unused",
+};
 
 /**
- * Deletes the `selected` containers, like the Cleanup page does: only
- * what the last scan of their server found.
+ * Deletes the `selected` rows of a containers, images or volumes table,
+ * like the Cleanup page does: only what the last scan of their server
+ * found.
  */
-export default function DeleteStopped({
+export default function DeleteSelected({
+  kind,
   selected,
   onStarted,
 }: {
-  selected: StoppedContainer[];
+  kind: keyof typeof SELECTABLE;
+  selected: DockerRow[];
   /** Called when a server began to delete. */
   onStarted: () => void;
 }) {
@@ -30,26 +33,26 @@ export default function DeleteStopped({
   const { scan } = useDiskScan({ inlineError: true });
   // As it was at the click: the table goes on changing below.
   const [open, setOpen] = useState<{
-    containers: StoppedContainer[];
+    rows: DockerRow[];
     scanning: boolean;
     /** Counts the scans, for a new dialog with what the last found. */
     scans: number;
     /** How the last scan of each server scanned here ended, by id. */
     results: Record<string, ScanResult>;
-    plan: ReturnType<typeof planContainers<StoppedContainer>>;
+    plan: ReturnType<typeof planSelected<DockerRow>>;
   }>();
 
   const missing = open?.plan.missing ?? [];
   // Why, for each server they are on.
-  const notes = [...new Set(missing.map((c) => c.server_id))].map((id) => {
+  const notes = [...new Set(missing.map((row) => row.server_id))].map((id) => {
     const name = servers?.find((server) => server.id === id)?.name ?? id;
-    const containers = missing.filter((c) => c.server_id === id);
+    const rows = missing.filter((row) => row.server_id === id);
     return {
       id,
       name,
       ...missingNote(
         name,
-        containers.map(({ name }) => name),
+        rows.map(({ name }) => name),
         open?.results[id],
       ),
     };
@@ -57,7 +60,7 @@ export default function DeleteStopped({
   const toScan = notes.filter(({ canScan }) => canScan);
 
   const rescan = async () => {
-    const containers = open?.containers;
+    const rows = open?.rows;
     setOpen((open) => open && { ...open, scanning: true });
     const results = await scan(toScan.map(({ id }) => id));
     const { data = [], error } = await refetch();
@@ -69,13 +72,13 @@ export default function DeleteStopped({
     }
     // Unless it was closed meanwhile, and maybe opened for others.
     setOpen((open) =>
-      open?.containers === containers
+      open?.rows === rows
         ? open && {
             ...open,
             scanning: false,
             scans: open.scans + 1,
             results: { ...open.results, ...results },
-            plan: planContainers(open.containers, data),
+            plan: planSelected(kind, open.rows, data),
           }
         : open,
     );
@@ -91,15 +94,17 @@ export default function DeleteStopped({
         onClick={() =>
           setOpen({
             // A copy, which tells this dialog from the next.
-            containers: [...selected],
+            rows: [...selected],
             scanning: false,
             scans: 0,
             results: {},
-            plan: planContainers(selected, scans ?? []),
+            plan: planSelected(kind, selected, scans ?? []),
           })
         }
       >
-        {selected.length ? `Delete ${selected.length} stopped` : "Delete stopped"}
+        {selected.length
+          ? `Delete ${selected.length} ${SELECTABLE[kind]}`
+          : `Delete ${SELECTABLE[kind]}`}
       </Button>
       {open && (
         <DiskCleanup

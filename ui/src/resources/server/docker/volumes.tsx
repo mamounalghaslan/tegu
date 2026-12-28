@@ -1,10 +1,12 @@
 import { ReactNode } from "react";
 import { useServerDockerSearch } from ".";
-import { useRead } from "@/lib/hooks";
+import { useDockerSelectionState, useRead } from "@/lib/hooks";
+import { dockerSelectKey } from "@/lib/docker-selection";
 import { filterBySplit } from "mogh_ui";
 import { Section } from "mogh_ui";
 import { Badge, Group } from "@mantine/core";
 import { DataTable, SortableHeader } from "mogh_ui";
+import DeleteSelected from "@/components/docker/delete-selected";
 import DockerResourceLink from "@/components/docker/link";
 import { SearchInput } from "mogh_ui";
 
@@ -21,10 +23,28 @@ export default function ServerVolumes({
     [];
 
   const filtered = filterBySplit(volumes, search, (volume) => volume.name);
+  // The rows shown only (lib/docker-selection.ts), without containers.
+  const unused = filtered.filter(({ in_use }) => !in_use);
+  const selectionState = useDockerSelectionState(
+    "Volume",
+    unused.map((volume) => dockerSelectKey(id, volume.name)),
+  );
+  const [selection, setSelection] = selectionState;
 
   return (
     <Section titleOther={titleOther}>
       <Group>
+        <DeleteSelected
+          kind="Volume"
+          selected={unused
+            .filter((volume) => selection[dockerSelectKey(id, volume.name)])
+            .map(({ name, created }) => ({
+              server_id: id,
+              name,
+              created,
+            }))}
+          onStarted={() => setSelection({})}
+        />
         <SearchInput value={search} onSearch={setSearch} />
       </Group>
 
@@ -32,6 +52,11 @@ export default function ServerVolumes({
         mih="60vh"
         tableKey="server-volumes"
         data={filtered}
+        selectOptions={{
+          selectKey: (volume) => dockerSelectKey(id, volume.name),
+          state: selectionState,
+          canSelectRow: (row) => !row.original.in_use,
+        }}
         columns={[
           {
             accessorKey: "name",

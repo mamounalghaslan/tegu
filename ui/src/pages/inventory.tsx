@@ -1,9 +1,12 @@
+import DeleteSelected from "@/components/docker/delete-selected";
 import OfflineNote from "@/components/docker/offline-note";
 import SizeCell from "@/components/docker/size-cell";
 import ScansError from "@/components/scans-error";
 import { fmtDaysAgo, isSameVolume } from "@/lib/disk";
+import { dockerSelectKey } from "@/lib/docker-selection";
 import {
   readQueryOptions,
+  useDockerSelectionState,
   useIsAuthenticated,
   useRead,
   useSetTitle,
@@ -32,6 +35,8 @@ interface Row {
   /** With the server, unique in the table. */
   id: string;
   name: string;
+  /** When a volume was created, as Docker tells it. */
+  created?: string;
   /** An image's tags besides its name. */
   tags: string[];
   to: string;
@@ -72,6 +77,18 @@ export default function Inventory({ kind }: { kind: "Image" | "Volume" }) {
     [rows, chosen, unused, search],
   );
 
+  // The rows shown only (lib/docker-selection.ts), without containers.
+  const deletable = useMemo(
+    () => shown.filter(({ used_by }) => !used_by.length),
+    [shown],
+  );
+  const rowKeys = useMemo(
+    () => deletable.map(({ server_id, id }) => dockerSelectKey(server_id, id)),
+    [deletable],
+  );
+  const selectionState = useDockerSelectionState(kind, rowKeys);
+  const [selection, setSelection] = selectionState;
+
   const Icon = ICONS[kind];
   return (
     <Page
@@ -88,6 +105,13 @@ export default function Inventory({ kind }: { kind: "Image" | "Volume" }) {
             placeholder={chosen.length ? undefined : "All servers"}
             aria-label="Servers"
             w={{ base: "100%", xs: 260 }}
+          />
+          <DeleteSelected
+            kind={kind}
+            selected={deletable.filter(
+              ({ server_id, id }) => selection[dockerSelectKey(server_id, id)],
+            )}
+            onStarted={() => setSelection({})}
           />
           <SearchInput value={search} onSearch={setSearch} />
           <LabelledSwitch
@@ -107,7 +131,11 @@ export default function Inventory({ kind }: { kind: "Image" | "Volume" }) {
           defaultSort={[{ id: "bytes", desc: true }]}
           data={shown}
           loading={!rows}
-          getRowId={({ server_id, id }) => `${server_id} ${id}`}
+          selectOptions={{
+            selectKey: ({ server_id, id }) => dockerSelectKey(server_id, id),
+            state: selectionState,
+            canSelectRow: (row) => !row.original.used_by.length,
+          }}
           columns={[
             {
               accessorKey: "name",
@@ -272,6 +300,7 @@ function useRows(
         scanned && isSameVolume(scanned, item.created) ? scanned : undefined;
       return {
         ...row,
+        created: item.created,
         tags: [],
         to: volumeLink(server_id, name),
         bytes: measured?.bytes,
