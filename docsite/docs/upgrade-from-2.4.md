@@ -3,14 +3,14 @@ title: Upgrade from Komodo 2.4
 description: What changes, how to upgrade, and how to go back.
 ---
 
-This is how you get from Komodo 2.4 to Tegu 3.0.0. It is the same program with a new name and [fewer features](#what-goes-away). Your servers, keys,
+This is how you get from Komodo 2.4 to Tegu. It is the same program with a new name and [fewer features](#what-goes-away). Your servers, keys,
 settings and history stay.
 
 Upgrade Core first, and use it for a while with the 2.4 agents. Statistics, containers, logs, disk alerts and new keys all work with them.
 Only scanning and cleanup need the new agent.
 
 Upgrade the agents, one by one, once you are sure you want to stay. **Going back takes the agents back too**: Core 2.4 doesn't
-understand a 3.0.0 agent.
+understand a Tegu agent.
 
 From a version before 2.4, upgrade to 2.4 first.
 
@@ -66,7 +66,7 @@ or work that a schedule in Komodo does, replace it before you upgrade.
 Statistics, alerts and the entries in Updates stay, old kinds included. Servers, their keys and alert destinations stay too.
 The upgrade converts these:
 
-| In Komodo 2.4 | In Tegu 3.0.0 |
+| In Komodo 2.4 | In Tegu |
 |---|---|
 | Disk alerts off for a server | the rule **Off** |
 | Disk alerts on, at 75% and 95% | the rule **Global** |
@@ -89,7 +89,7 @@ Nothing is deleted. The data of removed features stays in the database, unused.
   `KOMODO_BACKUPS_FOLDER`. It needs room for a copy of the database.
 - **Know a password.** Only the super admin can log in afterwards, or, without one, the other administrators, and only with a password. If you logged in through
   GitHub, Google or OIDC, your account has none until you [set one](#set-a-password). You can do that before the upgrade or after it.
-- **Keep `[secrets]`** in Core's `config.toml`, if you have it, until 3.0.0 [has started once](#keep-secrets-for-the-first-start).
+- **Keep `[secrets]`** in Core's `config.toml`, if you have it, until Tegu [has started once](#keep-secrets-for-the-first-start).
 - **Check `keep_updates_for_days`** (`KOMODO_KEEP_UPDATES_FOR_DAYS`), if you set it. Every entry in Updates older than that is now deleted.
   2.4 kept the latest one of each stack, build and so on. Unless you set it, everything is kept.
 - **Don't change the encryption key** at the same start as the upgrade. [Change it](backup-and-restore.md#change-the-encryption-key) afterwards.
@@ -111,7 +111,7 @@ After the upgrade, the command is [another one](#nobody-can-log-in).
 This is only for you if Core's `config.toml` has a section `[secrets]`. The address of an alert destination could refer to one of them, as `[[NAME]]`. The upgrade
 puts the real value into the address, once, and reads it from that section.
 
-The log of 3.0.0 calls `[secrets]` an unknown setting that is ignored. **Leave it there all the same** until the log says `Upgraded the database to 3.0`, also if
+Tegu's log calls `[secrets]` an unknown setting that is ignored. **Leave it there all the same** until the log says `Upgraded the database to 3.0`, also if
 the first start fails. Then you can delete it.
 
 Variables you made on the page need nothing. They are in the database, and the upgrade finds them there.
@@ -161,25 +161,25 @@ Copy its own `config.toml` too, if you mount one. The keys are only for an accid
 1. [Build the files](install.md#1-build). Copy only these to Core's machine. **Don't copy the `compose` folder**, it would overwrite your settings:
 
    ```sh
-   ssh core-host mkdir -p tegu-3.0.0
-   scp release/3.0.0/tegu-*.tar release/3.0.0/SHA256SUMS core-host:tegu-3.0.0/
+   ssh core-host mkdir -p tegu-3.1.0
+   scp release/3.1.0/tegu-*.tar release/3.1.0/SHA256SUMS core-host:tegu-3.1.0/
    ```
 
 2. On Core's machine, load the image right before the next steps. 2.4 deletes unused images every day, and would take this one too:
 
    ```sh
-   (cd tegu-3.0.0 && grep tar SHA256SUMS | sha256sum -c && docker load -i tegu-core.tar)
+   (cd tegu-3.1.0 && grep tar SHA256SUMS | sha256sum -c && docker load -i tegu-core.tar)
    ```
 
 3. In your Compose file, change the image of `core` and add `pull_policy: never` below it, and nothing else:
 
    ```yaml
      core:
-       image: tegu-core:3.0.0
+       image: tegu-core:3.1.0
        pull_policy: never
    ```
 
-   On an arm64 machine it is `tegu-core:3.0.0-arm64`, and `tegu-agent:3.0.0-arm64` for the agent.
+   On an arm64 machine it is `tegu-core:3.1.0-arm64`, and `tegu-agent:3.1.0-arm64` for the agent.
 
    This is the same if your database is FerretDB or DocumentDB. Leave the `mongo` image as it is: MongoDB can't jump over major versions.
 
@@ -231,7 +231,7 @@ Your settings, keys and service file stay as and where they are. That also means
 
 ```yaml
   periphery:
-    image: tegu-agent:3.0.0
+    image: tegu-agent:3.1.0
     pull_policy: never
 ```
 
@@ -316,7 +316,7 @@ So going back means restoring the backup from before the upgrade. It is in the b
 `before-3.0.0`, and is never deleted by Tegu. If you upgraded more than once, there are also `before-3.0.0-2` and so on: the upgrade's entry in
 **Updates** names the right one, the one with the highest number.
 
-What was recorded since the upgrade stays in the 3.0.0 database and doesn't come back with you. You need the folder `komodo-2.4` you
+What was recorded since the upgrade stays in Tegu's database and doesn't come back with you. You need the folder `komodo-2.4` you
 [saved](#save-these).
 
 1. Stop Core:
@@ -326,7 +326,7 @@ What was recorded since the upgrade stays in the 3.0.0 database and doesn't come
      --env-file komodo/core.env --env-file komodo/periphery.env stop core
    ```
 
-2. Restore the backup **with the 3.0.0 image**, into a new database. Use the folder's name from above, and
+2. Restore the backup **with Tegu's image**, into a new database. Use the folder's name from above, and
    another database name than the one here if you went back once before. This also takes over the servers' current keys, which have changed since.
    Check that the `image:` line of `core` isn't the 2.4 one, from an earlier try: 2.4 doesn't know this command, and starts as a server instead:
 
@@ -339,10 +339,10 @@ What was recorded since the upgrade stays in the 3.0.0 database and doesn't come
    If it stops part way, or says that the database isn't empty, run it again with another name, and use that name in step 4.
    If it says that the restore finished with errors, the database is usable apart from what it lists, and running it again gives the same result.
 
-3. Copy out the present keys. The 3.0.0 database needs them if you ever return to it:
+3. Copy out the present keys. Tegu's database needs them if you ever return to it:
 
    ```sh
-   mkdir -m 700 tegu-keys-3.0.0 && docker cp komodo-core-1:/config/keys/. tegu-keys-3.0.0
+   mkdir -m 700 tegu-keys-3.1.0 && docker cp komodo-core-1:/config/keys/. tegu-keys-3.1.0
    ```
 
    If the folder exists, it stops. Leave this command out only if you are starting this list again **and** the folder has `encryption.key` in it.
@@ -380,7 +380,7 @@ What was recorded since the upgrade stays in the 3.0.0 database and doesn't come
    The lines you had are in the Compose file in `komodo-2.4`. The images are loaded under the names in `image-names`, which end in `:2` with the
    Compose file of 2.4. With another version behind the name, such as `:2.4.0`, Docker downloads the image instead.
 
-6. Put the 2.4 agent back on every server where you upgraded it. Core 2.4 shows a server with a 3.0.0 agent as not OK.
+6. Put the 2.4 agent back on every server where you upgraded it. Core 2.4 shows a server with a Tegu agent as not OK.
 
    If you removed settings from the agent's `periphery.config.toml`, put them back first. They are in `periphery-2.4`. Then, as root:
 
