@@ -702,7 +702,7 @@ impl PeripheryConnectionArgs<'_> {
     proved: HybridPublicKey,
   ) -> anyhow::Result<LoggedInKey> {
     self
-      .check_listed(store, proved, periphery_public_keys())
+      .check_listed(store, proved, periphery_public_keys().as_deref())
       .await
   }
 
@@ -1486,7 +1486,7 @@ impl PeripheryConnection {
     &self,
     args: PeripheryConnectionArgs<'_>,
   ) -> bool {
-    self.still_accepted(args, periphery_public_keys())
+    self.still_accepted(args, periphery_public_keys().as_deref())
   }
 
   /// Whether this is a connection for `args` as it is: made with

@@ -347,7 +347,8 @@ pub async fn create_server(
   public_key: Option<&str>,
   user: &User,
 ) -> mogh_error::Result<Server> {
-  let info = new_server_info(public_key, periphery_public_keys())?;
+  let info =
+    new_server_info(public_key, periphery_public_keys().as_deref())?;
   resource::create::<Server>(name, config, info, user).await
 }
 
@@ -418,8 +419,10 @@ impl Resolve<WriteArgs> for UpdateServerPublicKey {
   ) -> Result<Self::Response, Self::Error> {
     let server = resource::get::<Server>(&self.server).await?;
 
-    let public_key =
-      public_key_to_save(&self.public_key, periphery_public_keys())?;
+    let public_key = public_key_to_save(
+      &self.public_key,
+      periphery_public_keys().as_deref(),
+    )?;
 
     let key_update = {
       // The check and the write under one lock, as a first login's

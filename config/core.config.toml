@@ -150,6 +150,7 @@ encryption_key = "file:/config/keys/encryption.key"
 ## configure accepted public keys individually.
 ##
 ## Accepts public keys files using `file:/path/to/periphery.pub`
+## A file which isn't there yet is read once it is. After changing one, restart Core.
 ##
 ## Note: If used, the public key can still be overridden on individual Servers
 ##

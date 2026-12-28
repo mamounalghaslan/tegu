@@ -162,7 +162,9 @@ pub fn core_connection_query() -> anyhow::Result<&'static str> {
 /// der) or `file:/path` (pki's own spec rule, `HybridPublicKey::from_spec`:
 /// the path trimmed, read and parse errors name the file). One which
 /// can't be read is left out with a warning: no agent logs in
-/// with it.
+/// with it. A file is tried again whenever the keys are needed, until
+/// its key reads: an agent can write it after Core started. A key
+/// which was read stays as it is until Core restarts.
 ///
 /// A key may come with the fingerprint of its post-quantum key
 /// behind it (`<public key>.<fingerprint>`, as the agent logs its
@@ -172,45 +174,115 @@ pub fn core_connection_query() -> anyhow::Result<&'static str> {
 /// key has: its agent is refused until the entry is corrected,
 /// rather than let in by another entry of the key, or held to
 /// whichever post-quantum key it proves first.
-pub fn periphery_public_keys() -> Option<&'static [HybridPublicKey]> {
-  static PERIPHERY_PUBLIC_KEYS: OnceLock<
-    Option<Vec<HybridPublicKey>>,
-  > = OnceLock::new();
-  PERIPHERY_PUBLIC_KEYS
+pub fn periphery_public_keys() -> Option<Vec<HybridPublicKey>> {
+  static PERIPHERY_PUBLIC_KEYS: OnceLock<Option<Mutex<ListedKeys>>> =
+    OnceLock::new();
+  let listed = PERIPHERY_PUBLIC_KEYS
     .get_or_init(|| {
       core_config()
         .periphery_public_keys
         .as_ref()
-        .map(|public_keys| read_public_keys(public_keys))
+        .map(|specs| Mutex::new(ListedKeys::new(specs)))
     })
-    .as_deref()
+    .as_ref()?;
+  Some(listed.lock().unwrap_or_else(|e| e.into_inner()).read())
 }
 
-fn read_public_keys(specs: &[String]) -> Vec<HybridPublicKey> {
-  specs
-    .iter()
-    .filter_map(|spec| {
-      let e = match HybridPublicKey::from_spec(PkiKind::Mutual, spec)
-      {
-        Ok(key) => return Some(key),
-        Err(e) => e,
-      };
-      let Some(public_key) = key_before_unread_fingerprint(spec)
-      else {
-        warn!("Failed to read an agent public key of 'periphery_public_keys' | {e:#}");
-        return None;
-      };
-      warn!(
-        "Failed to read the post-quantum key fingerprint given with the agent public key {public_key} in 'periphery_public_keys' | {e:#} | An agent with this key is refused until the entry is corrected"
-      );
-      Some(HybridPublicKey {
-        public_key,
-        post_quantum: Some(
-          crate::connection::unprovable_fingerprint(),
-        ),
+/// The entries of `periphery_public_keys`, with what was read of them.
+struct ListedKeys(Vec<ListedKey>);
+
+struct ListedKey {
+  spec: String,
+  /// The key agents are held to: None while none was read.
+  key: Option<HybridPublicKey>,
+  /// Whether the entry is not read again: its key was read, or it is
+  /// no file, which can't change.
+  settled: bool,
+  /// The last warning logged for the entry. The keys are needed all
+  /// the time: the same one is not logged again.
+  warned: Option<String>,
+}
+
+impl ListedKeys {
+  fn new(specs: &[String]) -> ListedKeys {
+    ListedKeys(
+      specs
+        .iter()
+        .map(|spec| ListedKey {
+          spec: spec.clone(),
+          key: None,
+          settled: false,
+          warned: None,
+        })
+        .collect(),
+    )
+  }
+
+  /// The keys listed now.
+  fn read(&mut self) -> Vec<HybridPublicKey> {
+    self
+      .0
+      .iter_mut()
+      .filter_map(|entry| {
+        if !entry.settled {
+          entry.read();
+        }
+        entry.key.clone()
       })
-    })
-    .collect()
+      .collect()
+  }
+}
+
+impl ListedKey {
+  fn read(&mut self) {
+    let e = match HybridPublicKey::from_spec(
+      PkiKind::Mutual,
+      &self.spec,
+    ) {
+      Ok(key) => {
+        if self.warned.take().is_some() {
+          info!(
+            "Read the agent public key {key} of 'periphery_public_keys', which couldn't be read before"
+          );
+        }
+        self.key = Some(key);
+        self.settled = true;
+        return;
+      }
+      Err(e) => e,
+    };
+    let is_file =
+      matches!(mogh_pki::key_spec_path(&self.spec), Ok(Some(_)));
+    self.settled = !is_file;
+    let warning = match key_before_unread_fingerprint(&self.spec) {
+      Some(public_key) => {
+        let warning = format!(
+          "Failed to read the post-quantum key fingerprint given with the agent public key {public_key} in 'periphery_public_keys' | {e:#} | An agent with this key is refused until the entry is corrected"
+        );
+        self.key = Some(HybridPublicKey {
+          public_key,
+          post_quantum: Some(
+            crate::connection::unprovable_fingerprint(),
+          ),
+        });
+        warning
+      }
+      // A key refused before stays refused: without it, another
+      // entry of the key could let its agent in.
+      None => format!(
+        "Failed to read an agent public key of 'periphery_public_keys' | {e:#}{}",
+        if is_file {
+          " | The file is tried again when an agent connects"
+        } else {
+          ""
+        }
+      ),
+    };
+    if self.warned.as_ref() != Some(&warning) {
+      warn!("{warning}");
+      self.warned = Some(warning);
+    }
+  }
 }
 
 /// The public key of an entry of `periphery_public_keys` which
@@ -617,7 +689,7 @@ mod tests {
       format!("{}\n", &mistyped[..mistyped.len() - 2]),
     )
     .unwrap();
-    let keys = read_public_keys(&[
+    let keys = ListedKeys::new(&[
       format!(" file: {} ", path.display()),
       inline_key.public.to_string(),
       pinned.to_string(),
@@ -633,7 +705,8 @@ mod tests {
       String::from("not-a-key.not-a-fingerprint"),
       format!("not-a-key.{}", pinned.post_quantum.as_ref().unwrap()),
       format!("file:{}", dir.0.join("missing.pub.x").display()),
-    ]);
+    ])
+    .read();
     let unprovable = |public_key: &SpkiPublicKey| HybridPublicKey {
       public_key: public_key.clone(),
       post_quantum: Some(crate::connection::unprovable_fingerprint()),
@@ -656,6 +729,63 @@ mod tests {
       Some(crate::connection::unprovable_fingerprint()),
       pinned.post_quantum
     );
+  }
+
+  /// The agent of the Compose files writes the file its key is listed
+  /// by when it first starts, which can be after Core looked for it:
+  /// creating the first Server does. The key counts from then on, and
+  /// one which was read stays listed when its file goes.
+  #[test]
+  fn a_listed_key_file_written_after_core_started_is_read() {
+    let dir = TestDir::new("periphery_key_later");
+    let path = dir.0.join("periphery.pub");
+    let [key, other] = [(), ()].map(|()| {
+      mogh_pki::EncodedKeyPair::generate(PkiKind::Mutual)
+        .unwrap()
+        .hybrid_public_key(PkiKind::Mutual)
+        .unwrap()
+    });
+    let mut listed = ListedKeys::new(&[
+      format!("file:{}", path.display()),
+      other.to_string(),
+    ]);
+    assert_eq!(listed.read(), [other.clone()]);
+    // Created, but not written yet: lets nobody in.
+    std::fs::write(&path, "").unwrap();
+    assert_eq!(listed.read(), [other.clone()]);
+    std::fs::write(&path, format!("{key}\n")).unwrap();
+    assert_eq!(listed.read(), [key.clone(), other.clone()]);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(listed.read(), [key, other]);
+  }
+
+  /// A key file whose fingerprint can't be read refuses its agent
+  /// until the file is corrected. It keeps refusing it when the file
+  /// goes, or holds no key at all: another entry of the key would let
+  /// the agent in otherwise.
+  #[test]
+  fn an_unread_fingerprint_refuses_until_its_file_is_corrected() {
+    let dir = TestDir::new("periphery_key_corrected");
+    let path = dir.0.join("periphery.pub");
+    let key = mogh_pki::EncodedKeyPair::generate(PkiKind::Mutual)
+      .unwrap()
+      .hybrid_public_key(PkiKind::Mutual)
+      .unwrap();
+    let refused = HybridPublicKey {
+      public_key: key.public_key.clone(),
+      post_quantum: Some(crate::connection::unprovable_fingerprint()),
+    };
+    let text = key.to_string();
+    std::fs::write(&path, &text[..text.len() - 2]).unwrap();
+    let mut listed =
+      ListedKeys::new(&[format!("file:{}", path.display())]);
+    assert_eq!(listed.read(), [refused.clone()]);
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(listed.read(), [refused.clone()]);
+    std::fs::write(&path, "no key").unwrap();
+    assert_eq!(listed.read(), [refused]);
+    std::fs::write(&path, &text).unwrap();
+    assert_eq!(listed.read(), [key]);
   }
 
   /// A Core key whose post-quantum key doesn't load is shown alone,
