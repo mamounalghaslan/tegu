@@ -161,25 +161,25 @@ Copy its own `config.toml` too, if you mount one. The keys are only for an accid
 1. [Build the files](install.md#1-build). Copy only these to Core's machine. **Don't copy the `compose` folder**, it would overwrite your settings:
 
    ```sh
-   ssh core-host mkdir -p tegu-3.1.0
-   scp release/3.1.0/tegu-*.tar release/3.1.0/SHA256SUMS core-host:tegu-3.1.0/
+   ssh core-host mkdir -p tegu-3.1.1
+   scp release/3.1.1/tegu-*.tar release/3.1.1/SHA256SUMS core-host:tegu-3.1.1/
    ```
 
 2. On Core's machine, load the image right before the next steps. 2.4 deletes unused images every day, and would take this one too:
 
    ```sh
-   (cd tegu-3.1.0 && grep tar SHA256SUMS | sha256sum -c && docker load -i tegu-core.tar)
+   (cd tegu-3.1.1 && grep tar SHA256SUMS | sha256sum -c && docker load -i tegu-core.tar)
    ```
 
 3. In your Compose file, change the image of `core` and add `pull_policy: never` below it, and nothing else:
 
    ```yaml
      core:
-       image: tegu-core:3.1.0
+       image: tegu-core:3.1.1
        pull_policy: never
    ```
 
-   On an arm64 machine it is `tegu-core:3.1.0-arm64`, and `tegu-agent:3.1.0-arm64` for the agent.
+   On an arm64 machine it is `tegu-core:3.1.1-arm64`, and `tegu-agent:3.1.1-arm64` for the agent.
 
    This is the same if your database is FerretDB or DocumentDB. Leave the `mongo` image as it is: MongoDB can't jump over major versions.
 
@@ -231,7 +231,7 @@ Your settings, keys and service file stay as and where they are. That also means
 
 ```yaml
   periphery:
-    image: tegu-agent:3.1.0
+    image: tegu-agent:3.1.1
     pull_policy: never
 ```
 
@@ -342,7 +342,7 @@ What was recorded since the upgrade stays in Tegu's database and doesn't come ba
 3. Copy out the present keys. Tegu's database needs them if you ever return to it:
 
    ```sh
-   mkdir -m 700 tegu-keys-3.1.0 && docker cp komodo-core-1:/config/keys/. tegu-keys-3.1.0
+   mkdir -m 700 tegu-keys-3.1.1 && docker cp komodo-core-1:/config/keys/. tegu-keys-3.1.1
    ```
 
    If the folder exists, it stops. Leave this command out only if you are starting this list again **and** the folder has `encryption.key` in it.

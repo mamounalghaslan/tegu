@@ -1,6 +1,6 @@
 {
   "name": "tegu_client",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "description": "The client the UI calls Tegu Core with, and the types of its API",
   "main": "dist/lib.js",

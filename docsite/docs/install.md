@@ -14,7 +14,7 @@ The machine needs podman, or docker with buildx. The compilers run in containers
 scripts/build-release.sh
 ```
 
-This takes a few minutes and writes the folder `release/3.1.0`:
+This takes a few minutes and writes the folder `release/3.1.1`:
 
 | File | What it is |
 |---|---|
@@ -24,10 +24,10 @@ This takes a few minutes and writes the folder `release/3.1.0`:
 | `setup-periphery.py`, `periphery.config.toml` | install that program |
 | `SHA256SUMS` | checksums, to check the copies |
 
-For arm64 servers, run `scripts/build-release.sh --arch arm64`, which writes `release/3.1.0-arm64`. On an amd64 machine
+For arm64 servers, run `scripts/build-release.sh --arch arm64`, which writes `release/3.1.1-arm64`. On an amd64 machine
 that needs QEMU: the package `qemu-user-static`, and on Debian and Ubuntu also `binfmt-support`. The arm64 files were
 only tried under emulation, not on a real arm64 server. The images in them have names of their own, such as
-`tegu-agent:3.1.0-arm64`: write that in the `image:` lines of an arm64 server.
+`tegu-agent:3.1.1-arm64`: write that in the `image:` lines of an arm64 server.
 
 ## 2. Copy to the machine for Core
 
@@ -38,7 +38,7 @@ It needs Docker with Compose 2.24 or later. Copy the two images and the `compose
 
 ```sh
 ssh core-host mkdir -m 700 tegu &&
-scp release/3.1.0/tegu-*.tar release/3.1.0/SHA256SUMS compose/* core-host:tegu/
+scp release/3.1.1/tegu-*.tar release/3.1.1/SHA256SUMS compose/* core-host:tegu/
 ```
 
 If it says that the folder exists, nothing was copied: look at what is in it first. If only the copying failed, before you edited

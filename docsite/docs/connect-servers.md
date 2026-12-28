@@ -22,7 +22,7 @@ The server needs Python 3, and glibc 2.34 or later: Debian 12, Ubuntu 22.04, RHE
 Copy these files from the [build folder](install.md#1-build), and check them:
 
 ```sh
-cd release/3.1.0
+cd release/3.1.1
 scp periphery setup-periphery.py periphery.config.toml SHA256SUMS my-server:
 ssh my-server 'grep -v tar SHA256SUMS | sha256sum -c'
 ```
@@ -54,7 +54,7 @@ Copy the image and the two files from `compose` to the server, into a new folder
 
 ```sh
 ssh my-server mkdir -m 700 tegu-agent &&
-scp release/3.1.0/tegu-agent.tar release/3.1.0/SHA256SUMS \
+scp release/3.1.1/tegu-agent.tar release/3.1.1/SHA256SUMS \
   compose/periphery.compose.yaml compose/periphery.env my-server:tegu-agent/
 ```
 

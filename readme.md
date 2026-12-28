@@ -38,7 +38,7 @@ Nothing is published to download. This builds everything, with only podman or do
 scripts/build-release.sh
 ```
 
-It writes the images of Core and the agent, and the agent as a program for systemd, to `release/3.1.0`. Then follow:
+It writes the images of Core and the agent, and the agent as a program for systemd, to `release/3.1.1`. Then follow:
 
 1. [Install](docsite/docs/install.md)
 2. [Connect servers](docsite/docs/connect-servers.md)
