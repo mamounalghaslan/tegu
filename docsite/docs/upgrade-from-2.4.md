@@ -158,7 +158,7 @@ Copy its own `config.toml` too, if you mount one. The keys are only for an accid
 
 ## Upgrade Core
 
-1. [Build the files](install.md#1-build). Copy only these to Core's machine. **Don't copy the `compose` folder**, it would overwrite your settings:
+1. [Get the files](install.md#1-get-the-files). Copy only these to Core's machine. **Don't copy the `compose` folder**, it would overwrite your settings:
 
    ```sh
    ssh core-host mkdir -p tegu-3.1.1
