@@ -1,20 +1,27 @@
 ---
 title: Install
-description: Build the images and the agent, and start Core.
+description: Download the images and the agent, and start Core.
 ---
 
-Nothing is published to download. You build everything once, on any machine with this repository,
-and copy the files to where they run.
+You download everything once, on any machine, and copy the files to where they run. For arm64 servers, you
+[build the files](#build-them-yourself) instead.
 
-## 1. Build
+## 1. Get the files
 
-The machine needs podman, or docker with buildx. The compilers run in containers.
+Each version is on the [releases page](https://github.com/mamounalghaslan/tegu/releases), for amd64 (x86-64) Linux. In an empty folder, run:
 
 ```sh
-scripts/build-release.sh
+url=https://github.com/mamounalghaslan/tegu/releases/download/v3.1.1
+mkdir -p release/3.1.1 && (
+  cd release/3.1.1 &&
+  curl -fL --remote-name-all $url/tegu-core.tar $url/tegu-agent.tar $url/periphery \
+    $url/setup-periphery.py $url/periphery.config.toml $url/SHA256SUMS &&
+  sha256sum -c SHA256SUMS
+) &&
+curl -fL $url/compose.tar.gz | tar -xz
 ```
 
-This takes a few minutes and writes the folder `release/3.1.1`:
+This makes the folder `compose`, with the Compose files and their settings, and the folder `release/3.1.1`:
 
 | File | What it is |
 |---|---|
@@ -23,6 +30,17 @@ This takes a few minutes and writes the folder `release/3.1.1`:
 | `periphery` | the agent as a program, for systemd |
 | `setup-periphery.py`, `periphery.config.toml` | install that program |
 | `SHA256SUMS` | checksums, to check the copies |
+
+Run the commands on the next pages in this same folder.
+
+### Build them yourself
+
+In a copy of the repository, this writes the same `release/3.1.1` in a few minutes. The machine needs podman, or docker with buildx. The
+compilers run in containers.
+
+```sh
+scripts/build-release.sh
+```
 
 For arm64 servers, run `scripts/build-release.sh --arch arm64`, which writes `release/3.1.1-arm64`. On an amd64 machine
 that needs QEMU: the package `qemu-user-static`, and on Debian and Ubuntu also `binfmt-support`. The arm64 files were
@@ -133,6 +151,6 @@ and `-p komodo`. [With `-p tegu`, Docker would start a second, empty install](up
    If it says that the folder exists, there is an image from an earlier update today: put another name after `old=`. If saving
    failed, delete the folder and run this again.
 
-3. [Build](#1-build), copy `tegu-core.tar` to Core's machine, and `docker load -i` it there.
+3. [Get the new files](#1-get-the-files), copy `tegu-core.tar` to Core's machine, and `docker load -i` it there.
 4. Change the version in the `image:` line of `core`, if it is another one, and run the `docker compose ... up -d` command from [Start](#4-start).
 5. [Update the agents](connect-servers.md#update-an-agent), one by one.

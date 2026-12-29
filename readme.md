@@ -30,20 +30,17 @@ and removes the rest. A tegu is a lizard too, smaller than a Komodo dragon, as t
 It doesn't build, deploy, start or stop anything, has no terminals, and has one account. Nothing on a server is deleted without a click.
 If you need those, use the original.
 
-## Build and install
+## Install
 
-Nothing is published to download. This builds everything, with only podman or docker:
-
-```sh
-scripts/build-release.sh
-```
-
-It writes the images of Core and the agent, and the agent as a program for systemd, to `release/3.1.1`. Then follow:
+The [releases page](https://github.com/mamounalghaslan/tegu/releases) has the images of Core and the agent, and the agent as a program for systemd,
+for amd64 Linux. Follow:
 
 1. [Install](docsite/docs/install.md)
 2. [Connect servers](docsite/docs/connect-servers.md)
 
 If you have Komodo 2.4 running, read [Upgrade from Komodo 2.4](docsite/docs/upgrade-from-2.4.md) instead. Your settings and history stay, and you can go back.
+
+To build the files yourself, also for arm64, run `scripts/build-release.sh`. It needs only podman or docker.
 
 ## Read more
 

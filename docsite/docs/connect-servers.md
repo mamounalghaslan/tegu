@@ -19,7 +19,7 @@ step, with your name and address filled in.
 The server needs Python 3, and glibc 2.34 or later: Debian 12, Ubuntu 22.04, RHEL 9 or anything newer.
 `ldd --version` shows the version.
 
-Copy these files from the [build folder](install.md#1-build), and check them:
+Copy these files from the [release folder](install.md#1-get-the-files), and check them:
 
 ```sh
 cd release/3.1.1

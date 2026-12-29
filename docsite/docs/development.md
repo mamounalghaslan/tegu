@@ -21,7 +21,7 @@ description: Build, run and test the code.
 
 Rust (stable), Node 26 or later, a MongoDB, and `typeshare` (`cargo install typeshare-cli`).
 
-To only build what you install, `scripts/build-release.sh` needs none of these, see [Install](install.md#1-build).
+To only build what you install, `scripts/build-release.sh` needs none of these, see [Install](install.md#build-them-yourself).
 
 ## Run it
 
